@@ -1,250 +1,100 @@
-# Projet_MLOps — Alzheimer's Disease Classification
+# Alzheimer's disease detection with an MLOps pipeline
 
-**Overview**
+> Binary classification of Alzheimer's disease from patient clinical data, packaged as a reproducible ML pipeline: modular training code, hyperparameter search, MLflow experiment tracking and a FastAPI prediction service with a React front end.
 
-This repository contains a modularized machine learning pipeline that reproduces a Jupyter notebook workflow for classifying Alzheimer's disease using patient data. The project includes data preparation, model training (with hyperparameter tuning), evaluation and a FastAPI service to expose predictions.
-
-**Contents**
-
-- `alzheimers_disease_data.csv` — source dataset (CSV).
-- `alzheimers_project.ipynb` — original notebook (reference).
-- `main.py` — CLI entrypoint to run prepare/train/runall/load operations.
-- `model_pipeline.py` — modular pipeline functions: `prepare_data`, `train_model`, `evaluate_model`, `save_model`, `load_model`, `train_all_models`.
-- `app.py` — FastAPI application exposing `/predict`, `/retrain`, `/health`.
-- `api_client.py` — small test client for the API.
-- `Makefile` — convenience targets (install, prepare, train, runall, api, mlflow, mlflow-sqlite, lint, format, security, ci, clean).
-- `requirements.txt` — Python dependencies.
-- `models/` — trained model files (joblib) (generated at training time).
-- `results/` — results CSV created after training.
-- `src/` — small helper modules (`data.py`, `preprocess.py`, `models.py`).
-
-**Quick start (recommended)**
-
-### Backend Setup
-
-**Windows (PowerShell):**
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-```
-
-**WSL (Linux):**
-```bash
-python3 -m venv venv_wsl
-source venv_wsl/bin/activate
-pip install -r requirements.txt
-```
-
-📖 **For WSL setup details, see [WSL_SETUP.md](WSL_SETUP.md)**
-
-2. Train all models (this runs GridSearchCV and may take several minutes):
-
-```powershell
-python main.py --train
-# or
-python main.py --runall   # prepares and then trains
-```
-
-Trained models are saved to the `models/` directory and results CSV is saved in `results/results.csv`.
-
-3. Start the backend API server:
-
-```powershell
-python -m uvicorn app:app --reload --host 127.0.0.1 --port 8000
-```
-
-The API will be available at http://localhost:8000
-
-### Frontend Setup
-
-1. Navigate to frontend directory and install dependencies:
-
-```powershell
-cd frontend
-npm install
-```
-
-2. Start the development server:
-
-```powershell
-npm run dev
-```
-
-The frontend will be available at http://localhost:3000
-
-### Running Both Servers
-
-**Terminal 1 - Backend:**
-```powershell
-cd "C:\Users\Hazem\Desktop\4DS8\MLOps\Projet1.1\Projet_MLOps"
-.\venv\Scripts\Activate.ps1
-python -m uvicorn app:app --reload --host 127.0.0.1 --port 8000
-```
-
-**Terminal 2 - Frontend:**
-```powershell
-cd "C:\Users\Hazem\Desktop\4DS8\MLOps\Projet1.1\Projet_MLOps\frontend"
-npm run dev
-```
-
-Then open **http://localhost:3000** in your browser!
-
-📖 **For detailed instructions, see [HOW_TO_RUN.md](HOW_TO_RUN.md)**
-
-**MLflow Integration (Atelier 5)**
-
-The project includes MLflow for experiment tracking. All training runs are automatically logged with:
-- **Parameters** (`mlflow.log_param()`): Dataset info, hyperparameters, best parameters from GridSearchCV
-- **Metrics** (`mlflow.log_metric()`): Train/test accuracy, F1-score, precision, recall, confusion matrix components
-- **Models** (`mlflow.sklearn.log_model()`): All trained models in MLflow format
-- **Artifacts**: Model files (.joblib), results CSV, and **visualization plots**
-  - Confusion matrix plots (per model)
-  - ROC curves (per model)
-  - Metrics comparison chart (all models)
-
-To view experiments in MLflow UI:
-
-**Windows (PowerShell):**
-```powershell
-# Direct command (make not available on Windows)
-.\venv\Scripts\Activate.ps1
-mlflow ui --host 127.0.0.1 --port 5000
-
-# With SQLite backend
-mlflow ui --backend-store-uri sqlite:///mlflow.db --host 127.0.0.1 --port 5000
-```
-
-**WSL/Linux:**
-```bash
-# With Makefile (recommended)
-source venv_wsl/bin/activate
-make mlflow
-
-# Or directly
-mlflow ui --host 0.0.0.0 --port 5000
-```
-
-**Note:** On Windows, use `--host 127.0.0.1`. On WSL, use `--host 0.0.0.0` to allow access from Windows.
-
-Then open http://localhost:5000 in your browser to view:
-- All training experiments
-- Model comparisons
-- Hyperparameter tuning results
-- Model artifacts
-- **Visualization plots** (in Artifacts → plots/)
-
-**MLflow Workflow:**
-
-1. **Train models** (automatically logs to MLflow):
-   ```bash
-   python main.py --train
-   ```
-
-2. **View results in MLflow UI**:
-   ```bash
-   make mlflow  # or mlflow ui --host 0.0.0.0 --port 5000
-   ```
-
-3. **Access plots**: Click on any run → Artifacts → plots/ to see:
-   - Confusion matrices
-   - ROC curves
-   - Metrics comparison
-
-**Troubleshooting:** If you see errors about corrupted runs (`TypeError: __init__() missing 1 required positional argument: 'run_uuid'`) or 500 Internal Server Error, clean the MLflow data:
-
-```bash
-# Option 1: Use Makefile (recommended)
-make clean-mlflow
-make train
-
-# Option 2: Manual cleanup
-rm -rf mlruns/
-python main.py --train
-```
-
-For detailed troubleshooting, see `troubleshoot_mlflow_500.md`.
-
-**Run the FastAPI prediction service**
-
-Start the API server (development mode):
-
-```powershell
-python -m uvicorn app:app --reload
-```
-
-Open the auto docs in your browser:
-
-- Swagger UI: http://localhost:8000/docs
-- ReDoc: http://localhost:8000/redoc
-
-**Predict (example)**
-
-Send a POST request to `/predict` with a JSON body containing the required features. Example (PowerShell):
-
-```powershell
-$body = @{
-  Age = 45; Gender = 1; Ethnicity = 2; EducationLevel = 4; BMI = 23.5;
-  Smoking = 0; AlcoholConsumption = 1; PhysicalActivity = 4; DietQuality = 8;
-  SleepQuality = 7; FamilyHistoryAlzheimers = 0; CardiovascularDisease = 0;
-  Diabetes = 0; Depression = 0; HeadInjury = 0; Hypertension = 0;
-  SystolicBP = 120; DiastolicBP = 80; CholesterolTotal = 180; CholesterolLDL = 100;
-  CholesterolHDL = 60; CholesterolTriglycerides = 120; MMSE = 29; FunctionalAssessment = 9;
-  MemoryComplaints = 0; BehavioralProblems = 0; ADL = 6; Confusion = 0; Disorientation = 0;
-  PersonalityChanges = 0; DifficultyCompletingTasks = 0; Forgetfulness = 0
-} | ConvertTo-Json
-
-Invoke-WebRequest -Uri http://localhost:8000/predict -Method POST -Body $body -ContentType 'application/json'
-```
-
-Or with curl:
-
-```bash
-curl -X POST "http://localhost:8000/predict" -H "Content-Type: application/json" -d @sample.json
-```
-
-Where `sample.json` contains the JSON payload shown above.
-
-**Retrain endpoint (optional/excellence)**
-
-The API exposes `/retrain` which will re-run the full training pipeline and overwrite models in `models/`. Use carefully — this can take several minutes:
-
-```bash
-curl -X POST "http://localhost:8000/retrain"
-```
-
-**Makefile targets**
-
-- `install` - install deps from `requirements.txt`.
-- `prepare` - run `main.py --prepare`.
-- `train` - run `main.py --train`.
-- `runall` - prepare + train.
-- `api` - run FastAPI server (uses `uvicorn app:app`).
-- `mlflow` - start MLflow UI on http://localhost:5000.
-- `mlflow-sqlite` - start MLflow UI with SQLite backend on http://localhost:5000.
-- `lint` - run `flake8`.
-- `format` - run `black`.
-- `security` - run `bandit`.
-- `ci` - run `lint` and `security`.
-- `clean` - remove generated artifacts.
-
-**Notes & troubleshooting**
-
-- The API prediction model expects the same feature names used in training (see dataset columns). If you get a `Feature names` mismatch error, ensure your JSON keys match dataset column names exactly.
-- If you run into missing CLI `make` on Windows, use the Python CLI commands above, or install make via `choco install make` or use WSL.
-- The project uses `joblib` to save models (files under `models/`); do not edit those manually.
-
-**Next steps / improvements**
-
-- Persist the scaler used during preprocessing and apply it in the API (currently a simple live-scaling is applied; persisting the actual fitted scaler used during training is more correct).
-- Add unit tests for `prepare_data`, `train_model`, and `evaluate_model`.
-- Add Dockerfile and docker-compose for API deployment.
+**Team project**, ESPRIT (Data Science specialisation), 2025. Fork of the team repository, maintained by [@lobna06](https://github.com/lobna06).
+Each team member owned one model on a dedicated branch; the results below come from the team's shared comparison.
 
 ---
 
-If you want, I can now:
-- Persist the actual scaler used during training and load it in `app.py` (recommended),
-- Add a `Dockerfile` for the API,
-- Add basic unit tests and a `pytest` Makefile target.
+## The problem
 
-Tell me which of these you'd like next.
+Early detection of Alzheimer's disease relies on many clinical, lifestyle and cognitive indicators. The goal was to compare classic ML classifiers on a tabular patient dataset and to wrap the best one in a pipeline that can be retrained, tracked and queried through an API, rather than leaving it in a notebook.
+
+## Dataset
+
+- `alzheimers_disease_data.csv`: **2,149 patient records × 35 columns** (demographics, lifestyle, medical history, clinical measurements, cognitive and functional assessments).
+- Target: `Diagnosis` (0 = no Alzheimer's, 1 = Alzheimer's).
+- Split: 80 / 20 train / test (`random_state=40`).
+
+## Model comparison (team results)
+
+All models are tuned with `GridSearchCV` (5-fold, F1 scoring) inside a Scikit-learn pipeline. Source: [`results/results.csv`](results/results.csv).
+
+| Model | Owner branch | Train acc. | Test acc. | Test F1 |
+|---|---|---|---|---|
+| **Decision Tree** | `lobna_DECESION_TREE` (**me**) | 0.963 | **0.951** | **0.934** |
+| Random Forest | `aziz_RANDOM_FOREST` | 1.000 | 0.949 | 0.929 |
+| AdaBoost | `lina_ADBOOST` | 0.937 | 0.940 | 0.920 |
+| Logistic Regression | `bilel_LOGISTIC_REGRESSION` | 0.846 | 0.816 | 0.744 |
+| Support Vector Machine | `nesrine_SVM` | 0.849 | 0.812 | 0.741 |
+| K-Nearest Neighbors | `hazem_KNN` | 0.827 | 0.753 | 0.613 |
+
+The tuned Decision Tree gave the best test accuracy and F1, with a small train/test gap, while Random Forest fits the training set perfectly (1.000) for a slightly lower test score.
+
+## My contribution
+
+- Owned the **Decision Tree** model: on my branch, the pipeline trains and tunes only this model, with a `max_depth` grid of `[3, 5, 7, None]`.
+- Ran the training and reported its results (test accuracy 0.951, F1 0.934) for the team comparison.
+
+The pipeline structure, MLflow integration, FastAPI service and React front end were built by the team, mainly on the `main` branch.
+
+## Pipeline
+
+```mermaid
+flowchart LR
+    D[(CSV dataset)] --> P[prepare_data<br/>split + preprocessing]
+    P --> T[train_model<br/>GridSearchCV, 5-fold, F1]
+    T --> E[evaluate_model<br/>accuracy, F1]
+    T --> ML[(MLflow<br/>params, metrics, models)]
+    E --> R[results/results.csv]
+    T --> M[models/*.joblib]
+    M --> API[FastAPI<br/>/predict /retrain /health]
+    API --> UI[React front end]
+```
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /` | API information |
+| `POST /predict` | Predict the diagnosis for one patient (JSON) |
+| `POST /retrain` | Retrain the model and save the new version |
+| `GET /health` | Service health check |
+
+## Tech stack
+
+`Python` `Scikit-learn` `Pandas` `MLflow` `FastAPI` `Pydantic` `joblib` `Makefile` `React` `TypeScript` `Vite` `Tailwind CSS`
+
+## Run it locally
+
+```bash
+python -m venv .venv && source .venv/bin/activate   # Windows: .\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+
+make prepare     # load and split the data
+make train       # train and evaluate (results/results.csv, models/)
+make api         # start the FastAPI service, docs at http://localhost:8000/docs
+```
+
+Example request with the provided sample:
+
+```bash
+curl -X POST http://localhost:8000/predict -H "Content-Type: application/json" -d @example_request.json
+```
+
+Other targets: `make runall`, `make lint`, `make format`, `make security`, `make ci`, `make clean`, `make help`.
+Full setup notes (WSL, MLflow server, front end) are in [`docs/PROJECT_GUIDE.md`](docs/PROJECT_GUIDE.md), [`QUICK_START.md`](QUICK_START.md) and [`HOW_TO_RUN.md`](HOW_TO_RUN.md).
+
+## Repository layout
+
+```
+main.py, model_pipeline.py   CLI entry point and pipeline functions
+src/                         data loading, preprocessing, model definitions
+app.py, api_client.py        FastAPI service and test client
+frontend/                    React + TypeScript front end
+results/, models/            training outputs
+alzheimers_project.ipynb     original exploration notebook
+```
+
+## Credits
+
+Team project by Hazem, Aziz, Bilel, Lina, Nesrine and Lobna (ESPRIT). Original repository by [@hazicore](https://github.com/hazicore).
